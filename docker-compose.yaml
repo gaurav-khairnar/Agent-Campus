@@ -60,7 +60,7 @@ services:
   # ----------------------------------------------------------------
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite
-    command: "azurite --blob-host 0.0.0.0 --queue-host 0.0.0.0 --table-host 0.0.0.0 --loose"
+    command: "azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --loose"
     ports:
       - "10000:10000" # Blob
       - "10001:10001" # Queue
