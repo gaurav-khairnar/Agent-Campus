@@ -1,4 +1,4 @@
-import { BookOpen, BrainIcon, GraduationCap, Settings2, Sparkles, FolderIcon } from 'lucide-react'
+import { GraduationCap, Settings2, Sparkles, FolderIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { NavMain } from './nav-main'
 import { NavProjects } from './nav-projects'

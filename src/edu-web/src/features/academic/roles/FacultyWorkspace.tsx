@@ -3,13 +3,7 @@ import {
   GraduationCap,
   Sparkles,
   UserCheck,
-  CheckSquare,
-  BookOpen,
-  Check,
-  X,
-  Search,
-  ShieldCheck,
-  Award
+  BookOpen
 } from "lucide-react";
 import AIApprovalQueue from "../AIApprovalQueue";
 

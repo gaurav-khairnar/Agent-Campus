@@ -3,23 +3,18 @@ import {
   Shield,
   Building2,
   Users,
-  Server,
   Upload,
-  UserCheck,
   CheckCircle2,
   AlertCircle,
   Activity,
-  Plus,
-  Search,
-  Lock
+  Plus
 } from "lucide-react";
 
 export const AdminWorkspace: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"tenants" | "users" | "importer" | "logs">("tenants");
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Mock Institutions
-  const [institutions, setInstitutions] = useState([
+  const [institutions] = useState([
     { id: "inst-1", name: "AgentCampus MIT", code: "MIT-CS", domain: "mit.agentcampus.edu", depts: 5, status: "Active" },
     { id: "inst-2", name: "Stanford AI Institute", code: "STAN-AI", domain: "stanford.agentcampus.edu", depts: 4, status: "Active" },
     { id: "inst-3", name: "Oxford Cybernetics", code: "OX-CYB", domain: "oxford.agentcampus.edu", depts: 3, status: "Pending Sync" }

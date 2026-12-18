@@ -1,5 +1,5 @@
 import React from "react";
-import { Shield, Building2, GraduationCap, BookOpen, Lock, LogOut, Sparkles } from "lucide-react";
+import { Shield, Building2, GraduationCap, BookOpen, Lock, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import AdminWorkspace from "./roles/AdminWorkspace";
 import CoordinatorWorkspace from "./roles/CoordinatorWorkspace";

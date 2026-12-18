@@ -1,16 +1,12 @@
 import React, { useState } from "react";
 import {
   BookOpen,
-  UserCheck,
   Calendar,
   Bell,
   Sparkles,
-  Award,
   Clock,
   ArrowRight,
   Brain,
-  FileText,
-  Layers,
   MapPin
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";

@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useAtom, useAtomValue } from '@effect-atom/atom-react'
 import { Cause } from 'effect'
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { isAuthenticatedAtom, signInAtom } from '@/data-acess/auth'
-import { Shield, Building2, GraduationCap, BookOpen, KeyRound, Sparkles } from 'lucide-react'
+import { Shield, Building2, GraduationCap, BookOpen, Sparkles } from 'lucide-react'
 
 export const SignInPage = () => {
   const [signInResult, signIn] = useAtom(signInAtom)

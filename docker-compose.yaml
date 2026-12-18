@@ -68,6 +68,22 @@ services:
     volumes:
       - azurite_data:/data
 
+  # ----------------------------------------------------------------
+  # 5. Web Frontend (React + Nginx)
+  # ----------------------------------------------------------------
+  web:
+    build:
+      context: ./src/edu-web
+      dockerfile: Dockerfile
+      args:
+        - VITE_SERVER_URL=${VITE_SERVER_URL:-http://localhost:8000}
+        - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+        - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
 volumes:
   postgres_data:
   azurite_data:

@@ -46,7 +46,7 @@ AgentCampus/
 ├── deploy/                 # Azure deployment / Terraform definitions
 ├── docs/                   # Additional documentation (see docs/LOCAL_DEVELOPMENT.md)
 ├── alembic.ini             # Alembic migration configuration
-├── docker-compose.yaml     # Local backend stack (api, worker, db, azurite)
+├── docker-compose.yaml     # Full local stack (web, api, worker, db, azurite)
 └── pyproject.toml          # uv Python workspace definition
 ```
 
@@ -54,7 +54,7 @@ AgentCampus/
 
 | Component | Runs via | Port | Notes |
 | :--- | :--- | :--- | :--- |
-| **Web Frontend** (`edu-web`) | `pnpm dev` | `3000` | **Not** in `docker-compose.yaml`; reads `VITE_*` vars from root `.env` (`envDir: '../../'`). |
+| **Web Frontend** (`edu-web`) | Docker (`web`) or `pnpm dev` | `3000` | Built with Vite + served by Nginx on port `3000` (mapped to container port `80`); reads `VITE_*` build args from root `.env`. |
 | **REST API** (`edu-api`) | Docker (`api`) | `8000` | OpenAPI docs at `/` and health check at `/health`. |
 | **Worker** (`edu-worker`) | Docker (`worker`) | — | Polls Azurite storage queue (`ai-generation-tasks`) and processes jobs. |
 | **Database** (`db`) | Docker (`pgvector/pgvector:pg16`) | `5432` | Local PostgreSQL 16 + `pgvector` database for all app tables and embeddings. |
@@ -108,11 +108,12 @@ AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devsto
 # AZURE_OPENAI_API_VERSION=2024-06-01
 ```
 
-### 3. Start the Backend Stack (Docker)
+### 3. Start the Full Stack (Docker)
+Start the frontend (`web`), REST API (`api`), background worker (`worker`), PostgreSQL (`db`), and Azurite (`azurite`) together in one command:
 ```bash
-docker compose up --build api worker db azurite
+docker compose up --build
 ```
-Wait until `db` is ready and `api` logs `Uvicorn running on http://0.0.0.0:8000`.
+Wait until `db` is ready, `api` logs `Uvicorn running on http://0.0.0.0:8000`, and `web` is up.
 
 ### 4. Run Database Migrations
 In a separate terminal from the repository root, run Alembic against the exposed host port `localhost:5432`:
@@ -129,18 +130,16 @@ export DATABASE_URL="postgresql+psycopg2://postgres:postgres@localhost:5432/post
 uv run alembic upgrade head
 ```
 
-### 5. Start the Frontend (`src/edu-web`)
-In a new terminal:
-```bash
-cd src/edu-web
-pnpm install
-pnpm dev
-```
-
-### 6. Open the Applications
+### 5. Open the Applications
 - **Web Frontend**: `http://localhost:3000`
 - **FastAPI OpenAPI Reference (Scalar)**: `http://localhost:8000`
 - **API Health Check**: `http://localhost:8000/health`
+
+*(Optional for frontend hot-reload dev)*: If you prefer running Vite outside Docker with HMR instead of the `web` container:
+```bash
+docker compose up --build api worker db azurite
+cd src/edu-web && pnpm install && pnpm dev
+```
 
 ---
 
@@ -198,7 +197,7 @@ pnpm dev
 
 ## 🛠️ Troubleshooting
 
-- **Frontend not reachable on `http://localhost:3000`**: `docker compose up` only starts the backend (`api`, `worker`, `db`, `azurite`). Start the web app separately with `cd src/edu-web && pnpm dev`.
+- **Frontend not reachable on `http://localhost:3000`**: Run `docker compose up --build` (which starts `web` mapped to `3000:80`) or start Vite manually with `cd src/edu-web && pnpm dev`. If you change `VITE_*` variables in `.env`, rebuild the `web` image with `docker compose up --build web`.
 - **Frontend returns `401 Unauthorized` from API**: Ensure `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL`, and `SUPABASE_JWT_SECRET` in root `.env` belong to the same active Supabase project, and sign in with a Supabase user account.
 - **Database table missing errors**: Run `uv run alembic upgrade head` with `DATABASE_URL` pointing to `localhost:5432` after `db` is up.
 - **Azurite CLI flag error (`unknown option blob-host`)**: `docker-compose.yaml` uses Azurite's camelCase flags (`--blobHost`, `--queueHost`, `--tableHost`). Rebuild/restart with `docker compose up --build`.

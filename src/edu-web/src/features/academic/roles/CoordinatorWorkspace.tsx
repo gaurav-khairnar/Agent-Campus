@@ -5,20 +5,16 @@ import {
   BookOpen,
   Clock,
   Bell,
-  UserCheck,
   Plus,
-  Search,
-  CheckCircle2,
   AlertTriangle,
   Megaphone
 } from "lucide-react";
 
 export const CoordinatorWorkspace: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"courses" | "timetable" | "notices" | "risk">("courses");
-  const [searchQuery, setSearchQuery] = useState("");
 
   // Courses
-  const [courses, setCourses] = useState([
+  const [courses] = useState([
     { id: "c1", code: "CS101", name: "Distributed AI Systems", dept: "Computer Science", instructor: "Dr. Sarah Connor", students: 120, schedule: "Mon/Wed 10:00 AM - 11:30 AM", room: "Hall A-101" },
     { id: "c2", code: "AI201", name: "Neural RAG & Vector Databases", dept: "Artificial Intelligence", instructor: "Prof. Alan Turing", students: 85, schedule: "Tue/Thu 02:00 PM - 03:30 PM", room: "Lab B-204" },
     { id: "c3", code: "SE305", name: "Multi-Tenant Cloud Architectures", dept: "Software Engineering", instructor: "Dr. Grace Hopper", students: 95, schedule: "Fri 09:00 AM - 12:00 PM", room: "Auditorium C" }

@@ -53,6 +53,45 @@ export const useAuth = () => {
     },
   })
 
+  const magicLinkMutation = useMutation({
+    mutationFn: async (email: string) => {
+      const { data, error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      })
+      if (error) throw error
+      return data
+    },
+    onError: (error) => {
+      console.error('Magic link failed:', error)
+    },
+  })
+
+  const signUpMutation = useMutation({
+    mutationFn: async ({
+      email,
+      password,
+    }: {
+      email: string
+      password: string
+    }) => {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      })
+      if (error) throw error
+      return data
+    },
+    onError: (error) => {
+      console.error('Sign up failed:', error)
+    },
+  })
+
   const logoutMutation = useMutation({
     mutationFn: async () => {
       sessionStorage.removeItem('agentcampus_demo_user')
@@ -69,12 +108,28 @@ export const useAuth = () => {
     },
   })
 
+  const getAccessToken = async () => {
+    if (!session) return null
+    return session.access_token
+  }
+
   return {
     isAuthenticated: !!session || !!demoUser,
     session,
     user: activeUser,
     login: loginMutation.mutate,
+    signUp: signUpMutation.mutate,
+    sendMagicLink: magicLinkMutation.mutate,
     logout: logoutMutation.mutate,
-    isLoading: loginMutation.isPending || logoutMutation.isPending,
+    getAccessToken,
+    isLoading:
+      loginMutation.isPending ||
+      logoutMutation.isPending ||
+      signUpMutation.isPending ||
+      magicLinkMutation.isPending,
+    loginError: loginMutation.error,
+    logoutError: logoutMutation.error,
+    signUpError: signUpMutation.error,
+    magicLinkError: magicLinkMutation.error,
   }
 }

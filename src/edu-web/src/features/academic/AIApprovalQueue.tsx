@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Check, X, ShieldAlert, FileText, UserCheck, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
+import { Sparkles, Check, X, ShieldAlert, UserCheck, RefreshCw, CheckCircle2 } from "lucide-react";
 
 export interface ApprovalTask {
   id: string;
@@ -82,7 +82,7 @@ export const AIApprovalQueue: React.FC = () => {
 
   const handleAction = async (taskId: string, action: "approve" | "reject") => {
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/ai-approval/${taskId}/${action}`, {
+      await fetch(`http://localhost:8000/api/v1/ai-approval/${taskId}/${action}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
