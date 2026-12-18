@@ -14,7 +14,7 @@ ENV VITE_SERVER_URL=$VITE_SERVER_URL \
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
 # Copy manifest files first for better caching
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # Pre-fetch dependencies to a content-addressable store
 RUN pnpm fetch
