@@ -54,6 +54,9 @@ def get_search_service(
         azure_openai_embedding_deployment=settings.azure_openai_embedding_deployment,
         azure_openai_endpoint=settings.azure_openai_endpoint,
         azure_openai_api_version=settings.azure_openai_api_version,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_embedding_model=settings.gemini_embedding_model,
+        gemini_base_url=settings.gemini_base_url,
     )
 
 
@@ -94,6 +97,9 @@ def get_chat_service(
         azure_storage_connection_string=settings.azure_storage_connection_string,
         usage_service=usage_service,
         queue_service=queue_service,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_model=settings.gemini_model,
+        gemini_base_url=settings.gemini_base_url,
     )
 
 
@@ -152,6 +158,9 @@ def get_chat_service_with_streaming(
         azure_storage_connection_string=settings.azure_storage_connection_string,
         usage_service=usage_service,
         queue_service=queue_service,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_model=settings.gemini_model,
+        gemini_base_url=settings.gemini_base_url,
     )
 
 
@@ -179,4 +188,7 @@ def get_study_plan_service(
         azure_openai_chat_deployment=settings.azure_openai_chat_deployment,
         azure_openai_endpoint=settings.azure_openai_endpoint,
         azure_openai_api_version=settings.azure_openai_api_version,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_model=settings.gemini_model,
+        gemini_base_url=settings.gemini_base_url,
     )

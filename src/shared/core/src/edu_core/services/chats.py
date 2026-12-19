@@ -7,7 +7,6 @@ from datetime import datetime
 from typing import Any, Union
 from uuid import uuid4
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from edu_ai.chatbot.context import ChatbotContext
 from edu_ai.chatbot.factory import make_chatbot
 from edu_db.models import (
@@ -23,10 +22,10 @@ from edu_db.models import (
 )
 from edu_db.session import get_session_factory
 from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
-from langchain_openai import AzureChatOpenAI
 from sqlalchemy.orm import joinedload, load_only
 
 from edu_core.exceptions import NotFoundError
+from edu_core.llm import create_chat_llm
 from edu_core.schemas.chats import (
     ChatDetailDto,
     ChatDto,
@@ -77,6 +76,9 @@ class ChatService:
         azure_storage_connection_string: str | None = None,
         usage_service=None,
         queue_service=None,
+        gemini_api_key: str | None = None,
+        gemini_model: str | None = None,
+        gemini_base_url: str | None = None,
     ) -> None:
         """Initialize the chat service.
 
@@ -93,30 +95,26 @@ class ChatService:
         self.usage_service = usage_service
         self._queue_service = queue_service
 
-        # Initialize LLM instances
-        self.credential = DefaultAzureCredential()
-        self.token_provider = get_bearer_token_provider(
-            self.credential, "https://cognitiveservices.azure.com/.default"
-        )
-
-        # Build LLM kwargs, only include api_version if provided
-        llm_kwargs = {
-            "azure_deployment": azure_openai_chat_deployment,
-            "azure_endpoint": azure_openai_endpoint,
-            "azure_ad_token_provider": self.token_provider,
-            "temperature": 0.25,
-        }
-        if azure_openai_api_version:
-            llm_kwargs["api_version"] = azure_openai_api_version
-
-        llm_streaming = AzureChatOpenAI(
+        llm_streaming = create_chat_llm(
+            azure_openai_chat_deployment=azure_openai_chat_deployment or "",
+            azure_openai_endpoint=azure_openai_endpoint or "",
+            azure_openai_api_version=azure_openai_api_version or "",
+            gemini_api_key=gemini_api_key,
+            gemini_model=gemini_model,
+            gemini_base_url=gemini_base_url,
             streaming=True,
-            **llm_kwargs,
+            temperature=0.25,
         )
 
-        self.llm_non_streaming = AzureChatOpenAI(
+        self.llm_non_streaming = create_chat_llm(
+            azure_openai_chat_deployment=azure_openai_chat_deployment or "",
+            azure_openai_endpoint=azure_openai_endpoint or "",
+            azure_openai_api_version=azure_openai_api_version or "",
+            gemini_api_key=gemini_api_key,
+            gemini_model=gemini_model,
+            gemini_base_url=gemini_base_url,
             streaming=False,
-            **llm_kwargs,
+            temperature=0.25,
         )
 
         self.chatbot = make_chatbot(llm=llm_streaming)

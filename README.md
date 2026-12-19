@@ -82,7 +82,11 @@ cd Agent-Campus
 ```
 
 ### 2. Configure Root `.env`
-Create a `.env` file in the **repository root** (`./.env`). Both `docker-compose.yaml` and the Vite frontend (`src/edu-web/vite.config.ts`) load environment variables from this root `.env` file.
+Copy `.env.example` to `.env` in the **repository root** (`./.env`) and fill in your Supabase and Gemini (or Azure OpenAI) credentials. Both `docker-compose.yaml` and the Vite frontend (`src/edu-web/vite.config.ts`) load environment variables from this root `.env` file.
+
+```bash
+cp .env.example .env
+```
 
 ```env
 # Frontend (Vite)
@@ -98,14 +102,13 @@ SUPABASE_URL=https://<your-project-ref>.supabase.co
 SUPABASE_JWT_SECRET=<your-supabase-jwt-secret>
 
 # Local Azurite Storage (inside Docker network uses host "azurite")
-AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFeqC2ENdfLeEa1VZ0wqJPbhHDFGr5r74ODV4U80BOieG67cld54Tsq5gwvjG79LqPVK771fEg==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;
 
-# Optional: Azure OpenAI / Content Understanding (for AI & document jobs)
-# AZURE_OPENAI_ENDPOINT=https://<your-resource>.openai.azure.com/
-# AZURE_OPENAI_API_KEY=<your-api-key>
-# AZURE_OPENAI_CHAT_DEPLOYMENT=gpt-4o
-# AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-large
-# AZURE_OPENAI_API_VERSION=2024-06-01
+# Gemini AI (recommended for local dev; uses OpenAI-compatible endpoint)
+GEMINI_API_KEY=<your-gemini-api-key>
+GEMINI_MODEL=gemini-4-hydrogen
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 ```
 
 ### 3. Start the Full Stack (Docker)

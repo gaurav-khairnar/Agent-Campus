@@ -73,6 +73,9 @@ def main():
         azure_openai_embedding_deployment=settings.azure_openai_embedding_deployment,
         azure_openai_endpoint=settings.azure_openai_endpoint,
         azure_openai_api_version=settings.azure_openai_api_version,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_embedding_model=settings.gemini_embedding_model,
+        gemini_base_url=settings.gemini_base_url,
     )
 
     # Create processor registry
@@ -88,6 +91,10 @@ def main():
         azure_cu_key=settings.azure_cu_key,
         azure_cu_analyzer_id=settings.azure_cu_analyzer_id,
         azure_openai_embedding_deployment=settings.azure_openai_embedding_deployment,
+        gemini_api_key=settings.gemini_api_key,
+        gemini_model=settings.gemini_model,
+        gemini_embedding_model=settings.gemini_embedding_model,
+        gemini_base_url=settings.gemini_base_url,
     )
 
     console.print("[bold green]Worker started. Polling queue...[/bold green]")

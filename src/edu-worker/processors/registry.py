@@ -28,22 +28,12 @@ class ProcessorRegistry:
         azure_cu_key: str,
         azure_cu_analyzer_id: str,
         azure_openai_embedding_deployment: str,
+        gemini_api_key: str = "",
+        gemini_model: str = "gemini-4-hydrogen",
+        gemini_embedding_model: str = "gemini-embedding-001",
+        gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/",
     ):
-        """Initialize the registry with required services.
-
-        Args:
-            search_service: SearchService for RAG
-            azure_openai_chat_deployment: Azure OpenAI chat deployment name
-            azure_openai_endpoint: Azure OpenAI endpoint URL
-            azure_openai_api_version: Azure OpenAI API version
-            azure_storage_connection_string: Azure Storage connection string
-            azure_storage_input_container_name: Input container name
-            azure_storage_output_container_name: Output container name
-            azure_cu_endpoint: Azure Content Understanding endpoint
-            azure_cu_key: Azure Content Understanding subscription key
-            azure_cu_analyzer_id: Azure Content Understanding analyzer ID
-            azure_openai_embedding_deployment: Azure OpenAI embedding deployment
-        """
+        """Initialize the registry with required services."""
         self.search_service = search_service
         self.azure_openai_chat_deployment = azure_openai_chat_deployment
         self.azure_openai_endpoint = azure_openai_endpoint
@@ -55,26 +45,20 @@ class ProcessorRegistry:
         self.azure_cu_key = azure_cu_key
         self.azure_cu_analyzer_id = azure_cu_analyzer_id
         self.azure_openai_embedding_deployment = azure_openai_embedding_deployment
+        self.gemini_api_key = gemini_api_key
+        self.gemini_model = gemini_model
+        self.gemini_embedding_model = gemini_embedding_model
+        self.gemini_base_url = gemini_base_url
 
     def get_processor(self, task_type: TaskType) -> BaseProcessor:
-        """Get processor for a task type.
-
-        Args:
-            task_type: The task type
-
-        Returns:
-            Processor instance for the task type
-
-        Raises:
-            ValueError: If task type is unknown
-        """
-        processors = {
-            TaskType.CHAT_TITLE_GENERATION: ChatTitleProcessor(
+        """Get processor for a task type."""
+        factories = {
+            TaskType.CHAT_TITLE_GENERATION: lambda: ChatTitleProcessor(
                 self.azure_openai_chat_deployment,
                 self.azure_openai_endpoint,
                 self.azure_openai_api_version,
             ),
-            TaskType.FLASHCARD_GENERATION: FlashcardProcessor(
+            TaskType.FLASHCARD_GENERATION: lambda: FlashcardProcessor(
                 self.search_service,
                 self.azure_openai_chat_deployment,
                 self.azure_openai_endpoint,
@@ -82,7 +66,7 @@ class ProcessorRegistry:
                 self.azure_storage_connection_string,
                 self.azure_storage_output_container_name,
             ),
-            TaskType.QUIZ_GENERATION: QuizProcessor(
+            TaskType.QUIZ_GENERATION: lambda: QuizProcessor(
                 self.search_service,
                 self.azure_openai_chat_deployment,
                 self.azure_openai_endpoint,
@@ -90,7 +74,7 @@ class ProcessorRegistry:
                 self.azure_storage_connection_string,
                 self.azure_storage_output_container_name,
             ),
-            TaskType.NOTE_GENERATION: NoteProcessor(
+            TaskType.NOTE_GENERATION: lambda: NoteProcessor(
                 self.search_service,
                 self.azure_openai_chat_deployment,
                 self.azure_openai_endpoint,
@@ -98,7 +82,7 @@ class ProcessorRegistry:
                 self.azure_storage_connection_string,
                 self.azure_storage_output_container_name,
             ),
-            TaskType.MIND_MAP_GENERATION: MindMapProcessor(
+            TaskType.MIND_MAP_GENERATION: lambda: MindMapProcessor(
                 self.search_service,
                 self.azure_openai_chat_deployment,
                 self.azure_openai_endpoint,
@@ -106,7 +90,7 @@ class ProcessorRegistry:
                 self.azure_storage_connection_string,
                 self.azure_storage_output_container_name,
             ),
-            TaskType.DOCUMENT_PROCESSING: DocumentProcessor(
+            TaskType.DOCUMENT_PROCESSING: lambda: DocumentProcessor(
                 azure_storage_connection_string=self.azure_storage_connection_string,
                 azure_storage_input_container_name=self.azure_storage_input_container_name,
                 azure_storage_output_container_name=self.azure_storage_output_container_name,
@@ -116,11 +100,14 @@ class ProcessorRegistry:
                 azure_openai_embedding_deployment=self.azure_openai_embedding_deployment,
                 azure_openai_endpoint=self.azure_openai_endpoint,
                 azure_openai_api_version=self.azure_openai_api_version,
+                gemini_api_key=self.gemini_api_key,
+                gemini_embedding_model=self.gemini_embedding_model,
+                gemini_base_url=self.gemini_base_url,
             ),
         }
 
-        processor = processors.get(task_type)
-        if not processor:
+        factory = factories.get(task_type)
+        if not factory:
             raise ValueError(f"Unknown task type: {task_type}")
 
-        return processor
+        return factory()

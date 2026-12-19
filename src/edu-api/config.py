@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     azure_openai_api_version: str = ""
     azure_openai_embedding_deployment: str = ""
 
+    # Gemini AI (OpenAI-compatible endpoint)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-4-hydrogen"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
     # Usage Limits (per day per user)
     max_chat_messages_per_day: int = 50
     max_flashcard_generations_per_day: int = 10

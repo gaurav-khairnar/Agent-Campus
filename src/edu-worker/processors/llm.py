@@ -1,7 +1,7 @@
 """LLM helper utilities for worker processes."""
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
-from langchain_openai import AzureChatOpenAI
+from edu_core.llm import create_chat_llm
+from langchain_core.language_models.chat_models import BaseChatModel
 
 
 def create_llm(
@@ -10,36 +10,21 @@ def create_llm(
     azure_openai_api_version: str,
     streaming: bool = True,
     temperature: float = 0.25,
-) -> AzureChatOpenAI:
-    """Create an AzureChatOpenAI instance for worker processes.
-
-    Args:
-        azure_openai_chat_deployment: Azure OpenAI chat deployment name
-        azure_openai_endpoint: Azure OpenAI endpoint URL
-        azure_openai_api_version: Azure OpenAI API version
-        streaming: Whether to enable streaming
-        temperature: Temperature for the LLM
-
-    Returns:
-        Configured AzureChatOpenAI instance
-    """
-    credential = DefaultAzureCredential()
-    token_provider = get_bearer_token_provider(
-        credential, "https://cognitiveservices.azure.com/.default"
+    gemini_api_key: str | None = None,
+    gemini_model: str | None = None,
+    gemini_base_url: str | None = None,
+) -> BaseChatModel:
+    """Create a chat LLM instance for worker processes."""
+    return create_chat_llm(
+        azure_openai_chat_deployment=azure_openai_chat_deployment,
+        azure_openai_endpoint=azure_openai_endpoint,
+        azure_openai_api_version=azure_openai_api_version,
+        gemini_api_key=gemini_api_key,
+        gemini_model=gemini_model,
+        gemini_base_url=gemini_base_url,
+        streaming=streaming,
+        temperature=temperature,
     )
-
-    llm_kwargs = {
-        "azure_deployment": azure_openai_chat_deployment,
-        "azure_endpoint": azure_openai_endpoint,
-        "azure_ad_token_provider": token_provider,
-        "temperature": temperature,
-        "streaming": streaming,
-    }
-
-    if azure_openai_api_version:
-        llm_kwargs["api_version"] = azure_openai_api_version
-
-    return AzureChatOpenAI(**llm_kwargs)
 
 
 def create_llm_non_streaming(
@@ -47,22 +32,18 @@ def create_llm_non_streaming(
     azure_openai_endpoint: str,
     azure_openai_api_version: str,
     temperature: float = 0.25,
-) -> AzureChatOpenAI:
-    """Create a non-streaming AzureChatOpenAI instance for worker processes.
-
-    Args:
-        azure_openai_chat_deployment: Azure OpenAI chat deployment name
-        azure_openai_endpoint: Azure OpenAI endpoint URL
-        azure_openai_api_version: Azure OpenAI API version
-        temperature: Temperature for the LLM
-
-    Returns:
-        Configured non-streaming AzureChatOpenAI instance
-    """
+    gemini_api_key: str | None = None,
+    gemini_model: str | None = None,
+    gemini_base_url: str | None = None,
+) -> BaseChatModel:
+    """Create a non-streaming chat LLM instance for worker processes."""
     return create_llm(
         azure_openai_chat_deployment,
         azure_openai_endpoint,
         azure_openai_api_version,
         streaming=False,
         temperature=temperature,
+        gemini_api_key=gemini_api_key,
+        gemini_model=gemini_model,
+        gemini_base_url=gemini_base_url,
     )

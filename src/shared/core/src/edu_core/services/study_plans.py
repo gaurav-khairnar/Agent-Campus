@@ -2,14 +2,13 @@ from datetime import datetime
 from uuid import uuid4
 from contextlib import contextmanager
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from edu_db.models import Flashcard, PracticeRecord, Project, Quiz, StudyPlan
 from edu_db.session import get_session_factory
 from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_openai import AzureChatOpenAI
 
 from edu_core.exceptions import NotFoundError
+from edu_core.llm import create_chat_llm
 from edu_core.schemas.study_plans import StudyPlanDto
 from edu_core.services.practice import (
     PracticeService,  # Reusing practice service if needed, or querying directly
@@ -26,36 +25,24 @@ class StudyPlanService:
         azure_openai_endpoint: str | None = None,
         azure_openai_api_version: str | None = None,
         azure_ad_token_provider=None,
+        gemini_api_key: str | None = None,
+        gemini_model: str | None = None,
+        gemini_base_url: str | None = None,
     ) -> None:
-        """Initialize the study plan service.
-
-        Args:
-            azure_openai_chat_deployment: Azure OpenAI chat deployment name
-            azure_openai_endpoint: Azure OpenAI endpoint URL
-            azure_openai_api_version: Azure OpenAI API version
-            azure_ad_token_provider: Token provider for Azure AD auth
-        """
+        """Initialize the study plan service."""
         self.llm = None
-        if azure_openai_chat_deployment and azure_openai_endpoint:
-            # Initialize token provider if not passed
-            token_provider = azure_ad_token_provider
-            if not token_provider:
-                credential = DefaultAzureCredential()
-                token_provider = get_bearer_token_provider(
-                    credential, "https://cognitiveservices.azure.com/.default"
-                )
-
-            # Build LLM kwargs
-            llm_kwargs = {
-                "azure_deployment": azure_openai_chat_deployment,
-                "azure_endpoint": azure_openai_endpoint,
-                "temperature": 0.7,
-                "azure_ad_token_provider": token_provider,
-            }
-            if azure_openai_api_version:
-                llm_kwargs["api_version"] = azure_openai_api_version
-
-            self.llm = AzureChatOpenAI(**llm_kwargs)
+        if (gemini_api_key or (azure_openai_chat_deployment and azure_openai_endpoint)):
+            self.llm = create_chat_llm(
+                azure_openai_chat_deployment=azure_openai_chat_deployment or "",
+                azure_openai_endpoint=azure_openai_endpoint or "",
+                azure_openai_api_version=azure_openai_api_version or "",
+                gemini_api_key=gemini_api_key,
+                gemini_model=gemini_model,
+                gemini_base_url=gemini_base_url,
+                streaming=False,
+                temperature=0.7,
+                azure_ad_token_provider=azure_ad_token_provider,
+            )
 
     def get_latest_study_plan(self, user_id: str, project_id: str) -> StudyPlanDto | None:
         """Get the latest study plan for a user in a project.

@@ -5,13 +5,12 @@ from contextlib import suppress
 from datetime import datetime
 from uuid import uuid4
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from azure.storage.blob import BlobServiceClient
 from content_understanding import AzureContentUnderstandingClient
+from edu_core.llm import create_embeddings
 from edu_core.schemas.documents import DocumentStatus
 from edu_db.models import Document, DocumentSegment
 from edu_queue.schemas import DocumentProcessingData
-from langchain_openai import AzureOpenAIEmbeddings
 from langchain_text_splitters import (
     MarkdownHeaderTextSplitter,
     RecursiveCharacterTextSplitter,
@@ -37,39 +36,33 @@ class DocumentProcessor(BaseProcessor[DocumentProcessingData]):
         azure_openai_embedding_deployment: str,
         azure_openai_endpoint: str,
         azure_openai_api_version: str,
+        gemini_api_key: str | None = None,
+        gemini_embedding_model: str | None = None,
+        gemini_base_url: str | None = None,
     ):
-        """Initialize the processor.
-
-        Args:
-            azure_storage_connection_string: Azure Storage connection string
-            azure_storage_input_container_name: Input container name
-            azure_storage_output_container_name: Output container name
-            azure_cu_endpoint: Azure Content Understanding endpoint
-            azure_cu_key: Azure Content Understanding subscription key
-            azure_cu_analyzer_id: Azure Content Understanding analyzer ID
-            azure_openai_embedding_deployment: Azure OpenAI embedding deployment
-            azure_openai_endpoint: Azure OpenAI endpoint
-            azure_openai_api_version: Azure OpenAI API version
-        """
+        """Initialize the processor."""
         self.blob_service_client = BlobServiceClient.from_connection_string(
             azure_storage_connection_string
         )
         self.input_container = azure_storage_input_container_name
         self.output_container = azure_storage_output_container_name
 
-        self.cu_client = AzureContentUnderstandingClient(
-            endpoint=azure_cu_endpoint,
-            subscription_key=azure_cu_key,
+        self.cu_client = (
+            AzureContentUnderstandingClient(
+                endpoint=azure_cu_endpoint,
+                subscription_key=azure_cu_key,
+            )
+            if azure_cu_endpoint and azure_cu_key
+            else None
         )
 
-        token_provider = get_bearer_token_provider(
-            DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default"
-        )
-        self.embeddings = AzureOpenAIEmbeddings(
-            azure_deployment=azure_openai_embedding_deployment,
-            azure_endpoint=azure_openai_endpoint,
-            api_version=azure_openai_api_version,
-            azure_ad_token_provider=token_provider,
+        self.embeddings = create_embeddings(
+            azure_openai_embedding_deployment=azure_openai_embedding_deployment,
+            azure_openai_endpoint=azure_openai_endpoint,
+            azure_openai_api_version=azure_openai_api_version,
+            gemini_api_key=gemini_api_key,
+            gemini_embedding_model=gemini_embedding_model,
+            gemini_base_url=gemini_base_url,
         )
         self.analyzer_id = azure_cu_analyzer_id
 
@@ -151,6 +144,10 @@ class DocumentProcessor(BaseProcessor[DocumentProcessingData]):
         Returns:
             Dictionary containing content and summary
         """
+        if not self.cu_client:
+            raise ValueError(
+                "Azure Content Understanding is not configured (missing AZURE_CU_ENDPOINT/AZURE_CU_KEY)"
+            )
         response = self.cu_client.begin_analyze_data(
             analyzer_id=self.analyzer_id, data=file_content
         )

@@ -2,10 +2,10 @@ import logging
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from edu_core.llm import create_chat_llm
 from edu_db.session import get_session_factory
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.output_parsers import JsonOutputParser
-from langchain_openai import AzureChatOpenAI
 from pydantic import BaseModel
 
 from edu_ai.prompts.prompts_utils import render_prompt
@@ -46,23 +46,13 @@ def get_db_session():
         db.close()
 
 
-def create_llm(config: ContentAgentConfig) -> AzureChatOpenAI:
-    """Create an AzureChatOpenAI instance from a config.
-
-    Args:
-        config: The ContentAgentConfig
-
-    Returns:
-        An AzureChatOpenAI instance
-    """
-    token_provider = get_bearer_token_provider(
-        DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default"
-    )
-    return AzureChatOpenAI(
-        azure_deployment=config.azure_openai_chat_deployment,
-        azure_endpoint=config.azure_openai_endpoint,
-        api_version=config.azure_openai_api_version,
-        azure_ad_token_provider=token_provider,
+def create_llm(config: ContentAgentConfig) -> BaseChatModel:
+    """Create a chat LLM instance from a config."""
+    return create_chat_llm(
+        azure_openai_chat_deployment=config.azure_openai_chat_deployment,
+        azure_openai_endpoint=config.azure_openai_endpoint,
+        azure_openai_api_version=config.azure_openai_api_version,
+        streaming=False,
         temperature=0.7,
     )
 
@@ -90,7 +80,7 @@ async def get_context(
 
 
 async def generate[T](
-    llm: AzureChatOpenAI,
+    llm: BaseChatModel,
     search_service: "SearchService",
     output_model: type[T],
     prompt_template: str,
