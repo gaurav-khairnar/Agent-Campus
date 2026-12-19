@@ -65,7 +65,7 @@ export const SignInPage = () => {
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated || sessionStorage.getItem('agentcampus_demo_user')) {
+    if (isAuthenticated) {
       const redirectUrl =
         search?.redirect || sessionStorage.getItem('auth.redirect')
       if (redirectUrl) {
@@ -81,32 +81,14 @@ export const SignInPage = () => {
   }, [isAuthenticated, navigate, search?.redirect])
 
   const handleDemoLogin = (acc: typeof demoAccounts[0]) => {
-    // Store demo session locally for dev testing
-    sessionStorage.setItem(
-      'agentcampus_demo_user',
-      JSON.stringify({
-        id: `${acc.role}-user-001`,
-        email: acc.email,
-        name: acc.name,
-        role: acc.role,
-        institution_id: acc.inst,
-      })
-    )
-    window.location.assign('/dashboard/academic')
+    setEmail(acc.email)
+    setPassword(acc.password)
+    signIn({ type: 'password', email: acc.email, password: acc.password })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email || !password) return
-
-    // Check if entered credentials match a demo account
-    const matched = demoAccounts.find(
-      (a) => a.email.toLowerCase() === email.toLowerCase()
-    )
-    if (matched) {
-      handleDemoLogin(matched)
-      return
-    }
 
     if (search?.redirect) {
       sessionStorage.setItem('auth.redirect', search.redirect)

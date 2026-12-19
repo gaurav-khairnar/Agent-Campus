@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from config import get_settings
 from edu_core.exceptions import NotFoundError, UsageLimitExceededError
+from edu_core.services import UserService
 from edu_db.session import init_db
 from exception_handlers import (
     general_exception_handler,
@@ -50,6 +51,10 @@ class Api:
             settings = get_settings()
             # Initialize the database
             init_db(settings.database_url)
+            try:
+                UserService().ensure_demo_users()
+            except Exception as exc:
+                print(f"[{self.config.name}] Warning: demo user seed skipped ({exc})")
             print(
                 f"[{self.config.name}] Startup: Ready to serve on port {self.config.port}"
             )

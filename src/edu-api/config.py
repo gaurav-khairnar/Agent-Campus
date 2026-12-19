@@ -23,9 +23,9 @@ class Settings(BaseSettings):
     # Database
     database_url: str = ""
 
-    # Supabase Auth
-    supabase_url: str = ""
-    supabase_jwt_secret: str = ""
+    # PostgreSQL Local JWT Auth
+    jwt_secret: str = "agentcampus-local-dev-jwt-secret-change-in-prod"
+    jwt_expire_minutes: int = 60 * 24 * 7
 
     # Azure OpenAI
     azure_openai_chat_deployment: str = ""

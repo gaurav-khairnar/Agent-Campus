@@ -1,4 +1,4 @@
-# docker-compose.yml
+# docker-compose.yaml
 services:
   # ----------------------------------------------------------------
   # 1. API Service (FastAPI)
@@ -8,13 +8,10 @@ services:
       context: . # Context is ROOT to allow access to shared lib
       dockerfile: src/edu-api/Dockerfile
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     environment:
-      - AZURE_CLIENT_ID=30ed8f6e-6076-4e68-acb3-225c1972cb32
-      - AZURE_KEY_VAULT_URI=https://kv-eduagent-dev-swc-4xae.vault.azure.net/
       - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/postgres
-      - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET}
-      - SUPABASE_URL=${SUPABASE_URL}
+      - JWT_SECRET=${JWT_SECRET:-agentcampus-local-dev-jwt-secret-change-in-prod}
       - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen}
@@ -35,11 +32,7 @@ services:
       context: .
       dockerfile: src/edu-worker/Dockerfile
     environment:
-      - AZURE_KEY_VAULT_URI=https://kv-eduagent-dev-swc-4xae.vault.azure.net/
-      - AZURE_CLIENT_ID=30ed8f6e-6076-4e68-acb3-225c1972cb32
       - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/postgres
-      - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET}
-      - SUPABASE_URL=${SUPABASE_URL}
       - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-4-hydrogen}
@@ -59,7 +52,7 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=postgres
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -84,11 +77,9 @@ services:
       context: ./src/edu-web
       dockerfile: Dockerfile
       args:
-        - VITE_SERVER_URL=${VITE_SERVER_URL:-http://localhost:8000}
-        - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
-        - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+        - VITE_SERVER_URL=${VITE_DOCKER_SERVER_URL:-}
     ports:
-      - "3000:80"
+      - "${WEB_PORT:-3000}:80"
     depends_on:
       - api
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Sparkles, Check, X, ShieldAlert, UserCheck, RefreshCw, CheckCircle2 } from "lucide-react";
+import { getAccessToken, getApiBaseUrl, getStoredSession } from "@/lib/auth-client";
 
 export interface ApprovalTask {
   id: string;
@@ -58,9 +59,12 @@ export const AIApprovalQueue: React.FC = () => {
   const fetchPendingTasks = async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/ai-approval/queue", {
+      const token = getAccessToken();
+      const institutionId = getStoredSession()?.user?.institution_id || "11111111-1111-1111-1111-111111111111";
+      const res = await fetch(`${getApiBaseUrl()}/api/v1/ai-approval/queue`, {
         headers: {
-          "X-Institution-Id": "11111111-1111-1111-1111-111111111111",
+          "X-Institution-Id": institutionId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
       if (res.ok) {
@@ -82,12 +86,14 @@ export const AIApprovalQueue: React.FC = () => {
 
   const handleAction = async (taskId: string, action: "approve" | "reject") => {
     try {
-      await fetch(`http://localhost:8000/api/v1/ai-approval/${taskId}/${action}`, {
+      const token = getAccessToken();
+      await fetch(`${getApiBaseUrl()}/api/v1/ai-approval/tasks/${taskId}/${action}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Id": "22222222-2222-2222-2222-222222222222",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        body: JSON.stringify({}),
       });
       
       setTasks((prev) => prev.filter((t) => t.id !== taskId));

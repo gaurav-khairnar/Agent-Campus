@@ -15,8 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 export const LoginButton = () => {
-  const { login, sendMagicLink, isLoading, loginError, magicLinkError } =
-    useAuth()
+  const { login, isLoading, loginError } = useAuth()
   const search = useSearch({ from: '/' })
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -24,19 +23,10 @@ export const LoginButton = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    // Store the redirect URL before login
     if (search?.redirect) {
       sessionStorage.setItem('auth.redirect', search.redirect)
     }
     login({ email, password })
-  }
-
-  const handleMagicLink = async () => {
-    // Store the redirect URL before login
-    if (search?.redirect) {
-      sessionStorage.setItem('auth.redirect', search.redirect)
-    }
-    sendMagicLink(email)
   }
 
   return (
@@ -51,7 +41,7 @@ export const LoginButton = () => {
         <DialogHeader>
           <DialogTitle>Sign in</DialogTitle>
           <DialogDescription>
-            Sign in with your email and password, or use a magic link.
+            Sign in with your email and password.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleLogin} className="space-y-4">
@@ -73,31 +63,18 @@ export const LoginButton = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              required
               placeholder="Enter your password"
             />
           </div>
-          {(loginError || magicLinkError) && (
+          {loginError && (
             <p className="text-sm text-red-500">
-              {loginError instanceof Error
-                ? loginError.message
-                : magicLinkError instanceof Error
-                  ? magicLinkError.message
-                  : 'Login failed'}
+              {loginError instanceof Error ? loginError.message : 'Login failed'}
             </p>
           )}
-          <div className="flex gap-2">
-            <Button type="submit" disabled={isLoading || !email}>
-              {isLoading ? 'Signing in...' : 'Sign in'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleMagicLink}
-              disabled={isLoading || !email}
-            >
-              Send magic link
-            </Button>
-          </div>
+          <Button type="submit" disabled={isLoading || !email || !password}>
+            {isLoading ? 'Signing in...' : 'Sign in'}
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,8 +1,15 @@
 import { Atom } from '@effect-atom/atom-react'
 import { Effect } from 'effect'
-import type { Session, User } from '@supabase/supabase-js'
 import { ApiClientService } from '@/integrations/api/http'
-import { supabase } from '@/lib/supabase'
+import {
+  type AuthSession,
+  type AuthUser,
+  getStoredSession,
+  loginWithPassword,
+  logoutSession,
+  onAuthChange,
+  registerWithPassword,
+} from '@/lib/auth-client'
 
 export const currentUserAtom = Atom.make(
   Effect.gen(function* () {
@@ -27,22 +34,17 @@ export const currentUserAtom = Atom.make(
 ).pipe(Atom.keepAlive)
 
 export const authAtom: Atom.Atom<{
-  session: Session | null
-  user: User | null
+  session: AuthSession | null
+  user: AuthUser | null
 }> = Atom.make((get) => {
-  supabase.auth.getSession().then(({ data: { session } }) => {
+  const initial = getStoredSession()
+  const unsubscribe = onAuthChange((session) => {
     get.setSelf({ session, user: session?.user ?? null })
   })
 
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
-    get.setSelf({ session, user: session?.user ?? null })
-  })
+  get.addFinalizer(() => unsubscribe())
 
-  get.addFinalizer(() => subscription.unsubscribe())
-
-  return { session: null, user: null }
+  return { session: initial, user: initial?.user ?? null }
 })
 
 export const isAuthenticatedAtom = Atom.make((get) => {
@@ -50,61 +52,32 @@ export const isAuthenticatedAtom = Atom.make((get) => {
   return !!auth.session && !!auth.user
 })
 
-type SignInPayload =
-  | {
-      readonly type: 'password'
-      readonly email: string
-      readonly password: string
-    }
-  | { readonly type: 'magic_link'; readonly email: string }
+type SignInPayload = {
+  readonly type: 'password'
+  readonly email: string
+  readonly password: string
+}
 
 export const signInAtom = Atom.fn(
   Effect.fn(function* (payload: SignInPayload) {
-    if (payload.type === 'password') {
-      yield* Effect.promise(async () => {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: payload.email,
-          password: payload.password,
-        })
-        if (error) throw error
-        return data
-      })
-    } else if (payload.type === 'magic_link') {
-      yield* Effect.promise(async () => {
-        const { data, error } = await supabase.auth.signInWithOtp({
-          email: payload.email,
-          options: {
-            emailRedirectTo: window.location.origin,
-          },
-        })
-        if (error) throw error
-        return data
-      })
-    }
+    yield* Effect.promise(() => loginWithPassword(payload.email, payload.password))
   }),
 )
 
 export const signUpAtom = Atom.fn(
-  Effect.fn(function* (payload: { email: string; password: string }) {
-    yield* Effect.promise(async () => {
-      const { data, error } = await supabase.auth.signUp({
-        email: payload.email,
-        password: payload.password,
-        options: {
-          emailRedirectTo: window.location.origin,
-        },
-      })
-      if (error) throw error
-      return data
-    })
+  Effect.fn(function* (payload: {
+    email: string
+    password: string
+    name?: string
+  }) {
+    yield* Effect.promise(() =>
+      registerWithPassword(payload.email, payload.password, payload.name),
+    )
   }),
 )
 
 export const signOutAtom = Atom.fn(
   Effect.fn(function* () {
-    yield* Effect.promise(async () => {
-      const { error } = await supabase.auth.signOut()
-      if (error) throw error
-    })
+    yield* Effect.sync(() => logoutSession())
   }),
 )

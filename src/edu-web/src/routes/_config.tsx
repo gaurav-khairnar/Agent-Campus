@@ -94,13 +94,8 @@ const AIApprovalRoute = lazy(() =>
 )
 
 const requireAuth = async () => {
-  // Check if user is authenticated by checking Supabase session
-  const { supabase } = await import('@/lib/supabase')
-
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  const isAuthenticated = !!session
+  const { getStoredSession } = await import('@/lib/auth-client')
+  const isAuthenticated = !!getStoredSession()
 
   if (!isAuthenticated) {
     const isSignInPage = window.location.pathname === '/sign-in'

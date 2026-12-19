@@ -11,7 +11,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-blue.svg)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[Overview](#-overview) • [Architecture](#-system-architecture) • [Prerequisites](#-prerequisites) • [Quick Start](#-quick-start) • [Environment & Auth](#-environment-variables--supabase-auth) • [Database & API](#-database-models--api-endpoints) • [Troubleshooting](#-troubleshooting)
+[Overview](#-overview) • [Architecture](#-system-architecture) • [Prerequisites](#-prerequisites) • [Quick Start](#-quick-start) • [Authentication](#-postgresql-authentication) • [Database & API](#-database-models--api-endpoints) • [Troubleshooting](#-troubleshooting)
 
 </div>
 
@@ -19,12 +19,13 @@
 
 ## 🎓 Overview
 
-**AgentCampus** combines institutional academic operations with an AI-powered study workspace and **Human-in-the-Loop approval queues**:
+**AgentCampus** combines institutional academic operations with an AI-powered study workspace and **Human-in-the-Loop approval queues**, running **100% locally in Docker with PostgreSQL**:
 
 - **Multi-Tenant Academic Management**: Institution-scoped (`institution_id`) departments, courses, enrollments, timetables, attendance, assignments, submissions, and campus notices with RBAC roles (`admin`, `coordinator`, `faculty`, `student`).
+- **PostgreSQL Authentication & JWT**: Email/password registration, sign-in, PBKDF2-SHA256 password hashing, and signed HS256 JWT sessions backed directly by the `users` table in PostgreSQL (no external auth service required).
 - **Human-in-the-Loop AI Approval Queue**: AI-generated actions (grade recommendations, attendance flags, notice drafts) are stored in `ai_workflow_tasks` (`pending_approval`) until reviewed and approved/rejected by an authorized user.
-- **Personal AI Study Workspace**: Project-based document ingestion, vector RAG chat (`pgvector` + Azure OpenAI embeddings), quizzes, flashcards, mind maps, notes, and study plans.
-- **Async Background Worker**: Queue-driven worker (`edu-worker`) backed by Azure Storage Queues / Azurite for document processing, AI generation, and bulk data jobs.
+- **Personal AI Study Workspace**: Project-based document ingestion, vector RAG chat (`pgvector` + Gemini or Azure OpenAI embeddings), quizzes, flashcards, mind maps, notes, and study plans.
+- **Async Background Worker**: Queue-driven worker (`edu-worker`) backed by Azurite / Azure Storage Queues for AI generation and background tasks.
 
 Repository: **https://github.com/gaurav-khairnar/Agent-Campus.git**
 
@@ -35,12 +36,12 @@ Repository: **https://github.com/gaurav-khairnar/Agent-Campus.git**
 ```text
 AgentCampus/
 ├── src/
-│   ├── edu-api/            # FastAPI REST API (port 8000)
+│   ├── edu-api/            # FastAPI REST API + PostgreSQL JWT Auth (port 8000)
 │   ├── edu-worker/         # Background queue worker (AI & ingestion jobs)
-│   ├── edu-web/            # React 19 + Vite + TanStack Router SPA (port 3000)
+│   ├── edu-web/            # React 19 + Vite + TanStack Router SPA + Nginx proxy (port 3000)
 │   └── shared/
 │       ├── ai/             # RAG & AI agent workflows
-│       ├── core/           # Domain services (AcademicService, AIWorkflowService, etc.)
+│       ├── core/           # Domain services (AcademicService, UserService, ChatService, etc.)
 │       ├── db/             # SQLAlchemy models & Alembic migrations
 │       └── queue/          # Azure Storage Queue client & task models
 ├── deploy/                 # Azure deployment / Terraform definitions
@@ -52,24 +53,21 @@ AgentCampus/
 
 ### How Services Connect Locally
 
-| Component | Runs via | Port | Notes |
+| Component | Runs via | Default Port | Notes |
 | :--- | :--- | :--- | :--- |
-| **Web Frontend** (`edu-web`) | Docker (`web`) or `pnpm dev` | `3000` | Built with Vite + served by Nginx on port `3000` (mapped to container port `80`); reads `VITE_*` build args from root `.env`. |
-| **REST API** (`edu-api`) | Docker (`api`) | `8000` | OpenAPI docs at `/` and health check at `/health`. |
+| **Web Frontend** (`edu-web`) | Docker (`web`) or `pnpm dev` | `3000` | Served by Nginx (`WEB_PORT` configurable); proxies `/api/*` directly to `api:8000`. |
+| **REST API** (`edu-api`) | Docker (`api`) | `8000` | FastAPI + PostgreSQL JWT auth (`API_PORT` configurable). |
 | **Worker** (`edu-worker`) | Docker (`worker`) | — | Polls Azurite storage queue (`ai-generation-tasks`) and processes jobs. |
-| **Database** (`db`) | Docker (`pgvector/pgvector:pg16`) | `5432` | Local PostgreSQL 16 + `pgvector` database for all app tables and embeddings. |
+| **Database** (`db`) | Docker (`pgvector/pgvector:pg16`) | `5432` | Local PostgreSQL 16 + `pgvector` (`DB_PORT` configurable). |
 | **Storage Emulator** (`azurite`) | Docker (`azurite`) | `10000–10002` | Local Blob (`10000`), Queue (`10001`), and Table (`10002`) emulator. |
-| **Authentication** (Supabase) | **Hosted Supabase (external)** | HTTPS | **Not** included in Docker; used for user auth and JWT verification. |
 
 ---
 
 ## 📋 Prerequisites
 
 - **Docker & Docker Compose**
-- **Node.js 18+** & **pnpm**
-- **Python 3.12+** & **uv**
-- **Supabase Project** (for user sign-in/sign-up and JWT verification)
-- **Azure OpenAI / Azure Document Intelligence** credentials (required for document processing and RAG/AI generation features)
+- **Gemini API Key** (recommended for local AI) or **Azure OpenAI** credentials
+- *(Optional for local dev outside Docker)* **Node.js 18+** + **pnpm** and **Python 3.12+** + **uv**
 
 ---
 
@@ -82,29 +80,26 @@ cd Agent-Campus
 ```
 
 ### 2. Configure Root `.env`
-Copy `.env.example` to `.env` in the **repository root** (`./.env`) and fill in your Supabase and Gemini (or Azure OpenAI) credentials. Both `docker-compose.yaml` and the Vite frontend (`src/edu-web/vite.config.ts`) load environment variables from this root `.env` file.
+Copy `.env.example` to `.env` in the **repository root** (`./.env`) and set your `JWT_SECRET` and `GEMINI_API_KEY`:
 
 ```bash
 cp .env.example .env
 ```
 
 ```env
-# Frontend (Vite)
+# Frontend (for standalone pnpm dev; Docker Nginx proxies /api automatically)
 VITE_SERVER_URL=http://localhost:8000
-VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<your-supabase-anon-key>
 
 # Backend Database (inside Docker network uses host "db")
 DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/postgres
 
-# Supabase Auth (Backend JWT verification)
-SUPABASE_URL=https://<your-project-ref>.supabase.co
-SUPABASE_JWT_SECRET=<your-supabase-jwt-secret>
+# PostgreSQL Local JWT Auth
+JWT_SECRET=change-me-to-a-random-secret
 
-# Local Azurite Storage (inside Docker network uses host "azurite")
+# Local Azurite Storage (default emulator credentials)
 AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;
 
-# Gemini AI (recommended for local dev; uses OpenAI-compatible endpoint)
+# Gemini AI (OpenAI-compatible endpoint)
 GEMINI_API_KEY=<your-gemini-api-key>
 GEMINI_MODEL=gemini-4-hydrogen
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
@@ -112,48 +107,38 @@ GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 ```
 
 ### 3. Start the Full Stack (Docker)
-Start the frontend (`web`), REST API (`api`), background worker (`worker`), PostgreSQL (`db`), and Azurite (`azurite`) together in one command:
+Start `web`, `api`, `worker`, `db`, and `azurite` together:
 ```bash
-docker compose up --build
+docker-compose up -d --build
 ```
-Wait until `db` is ready, `api` logs `Uvicorn running on http://0.0.0.0:8000`, and `web` is up.
+*(If ports `3000`, `8000`, or `5432` are already in use on your machine, override them via `WEB_PORT=3001 API_PORT=8001 DB_PORT=5433 docker-compose up -d --build`.)*
 
-### 4. Run Database Migrations
-In a separate terminal from the repository root, run Alembic against the exposed host port `localhost:5432`:
-
-**PowerShell (Windows):**
-```powershell
-$env:DATABASE_URL="postgresql+psycopg2://postgres:postgres@localhost:5432/postgres"
-uv run alembic upgrade head
-```
-
-**Bash (macOS/Linux):**
+### 4. Apply Database Migrations
+Run Alembic inside the running `api` container (works on any OS without needing local Python):
 ```bash
-export DATABASE_URL="postgresql+psycopg2://postgres:postgres@localhost:5432/postgres"
-uv run alembic upgrade head
+docker-compose exec api uv run --no-sync alembic -c /app/alembic.ini upgrade head
+```
+Then restart `api` once if it started before migrations ran so demo accounts seed automatically:
+```bash
+docker-compose restart api
 ```
 
 ### 5. Open the Applications
-- **Web Frontend**: `http://localhost:3000`
-- **FastAPI OpenAPI Reference (Scalar)**: `http://localhost:8000`
+- **Web Frontend**: `http://localhost:3000` (or `http://localhost:<WEB_PORT>`)
+- **FastAPI OpenAPI Reference (Scalar)**: `http://localhost:8000` (or `http://localhost:<API_PORT>`)
 - **API Health Check**: `http://localhost:8000/health`
-
-*(Optional for frontend hot-reload dev)*: If you prefer running Vite outside Docker with HMR instead of the `web` container:
-```bash
-docker compose up --build api worker db azurite
-cd src/edu-web && pnpm install && pnpm dev
-```
 
 ---
 
-## 🔐 Environment Variables & Supabase Auth
+## 🔐 PostgreSQL Authentication
 
-- **No local Supabase container**: PostgreSQL runs locally in Docker (`db`), while authentication relies on an external **Supabase project**.
-- **How auth works**:
-  1. The frontend signs users in via `@supabase/supabase-js` using `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-  2. API requests include `Authorization: Bearer <supabase_access_token>`.
-  3. The backend (`src/edu-api/auth.py`) validates the JWT using `SUPABASE_JWT_SECRET` (HS*) or `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` (ES256/RS256), then auto-provisions/loads the user in the local `users` table (`get_or_create_user_from_token`).
-- **Note on One-Click Demo Accounts**: `/sign-in` includes local development role buttons (`admin`, `coordinator`, `faculty`, `student`) that store `agentcampus_demo_user` in `sessionStorage` without creating a Supabase JWT. Protected dashboard routes and backend endpoints (`Depends(get_current_user)`) still require a valid Supabase session unless you wire up your own Supabase users or local auth bypass.
+- All user accounts, password hashes (`pbkdf2_sha256`), roles (`admin`, `coordinator`, `faculty`, `student`), and tenant bindings (`institution_id`) are stored directly in PostgreSQL (`users` table).
+- `POST /api/v1/auth/register` and `POST /api/v1/auth/login` verify credentials against PostgreSQL and issue signed HS256 JWTs (`JWT_SECRET`).
+- On startup (and login), `edu-api` automatically seeds the default institution (`AgentCampus MIT`) and 4 one-click role accounts in PostgreSQL:
+  - `admin@agentcampus.edu` / `admin123` (`admin`)
+  - `coordinator@agentcampus.edu` / `coord123` (`coordinator`)
+  - `faculty@agentcampus.edu` / `faculty123` (`faculty`)
+  - `student@agentcampus.edu` / `student123` (`student`)
 
 ---
 
@@ -163,6 +148,7 @@ cd src/edu-web && pnpm install && pnpm dev
 
 | Model | Table | Key Columns |
 | :--- | :--- | :--- |
+| `User` | `users` | `id`, `institution_id`, `name`, `email`, `password_hash`, `role` |
 | `Institution` | `institutions` | `id`, `name`, `code`, `domain`, `settings` |
 | `Department` | `departments` | `id`, `institution_id`, `name`, `code` |
 | `Course` | `courses` | `id`, `institution_id`, `department_id`, `code`, `name`, `credits`, `faculty_id` |
@@ -178,32 +164,24 @@ cd src/edu-web && pnpm install && pnpm dev
 
 - **Health & Auth**:
   - `GET /health` — API health check
+  - `POST /api/v1/auth/register` — Register user in PostgreSQL & return JWT
+  - `POST /api/v1/auth/login` — Authenticate against PostgreSQL & return JWT
   - `GET /api/v1/auth/me` — Current authenticated user profile
-- **Academic Operations (`/api/v1/academic`)** *(requires `Authorization` + `X-Institution-Id` header on tenant-scoped routes)*:
-  - `GET / POST /api/v1/academic/institutions`
-  - `GET / POST /api/v1/academic/departments`
-  - `GET / POST /api/v1/academic/courses`
-  - `POST /api/v1/academic/enrollments`
-  - `GET / POST /api/v1/academic/attendance`
-  - `GET / POST /api/v1/academic/assignments`
-  - `GET / POST /api/v1/academic/notices`
-- **Bulk Import (`/api/v1/academic/import`)**:
-  - `POST /api/v1/academic/import/json` — Upload JSON file (`multipart/form-data`) to create departments and courses
-- **AI Approval Queue (`/api/v1/ai-approval`)**:
-  - `GET /api/v1/ai-approval/queue` — List pending AI workflow tasks
-  - `POST /api/v1/ai-approval/tasks` — Create a pending approval task
-  - `POST /api/v1/ai-approval/tasks/{task_id}/approve` — Approve a task
-  - `POST /api/v1/ai-approval/tasks/{task_id}/reject` — Reject a task
+- **Academic Operations (`/api/v1/academic`)**: `/institutions`, `/departments`, `/courses`, `/enrollments`, `/attendance`, `/assignments`, `/notices`
+- **Bulk Import**: `POST /api/v1/academic/import/json`
+- **AI Approval Queue (`/api/v1/ai-approval`)**: `GET /queue`, `POST /tasks`, `POST /tasks/{task_id}/approve`, `POST /tasks/{task_id}/reject`
 - **Learning Workspace**: `/api/v1/projects`, `/api/v1/documents`, `/api/v1/chats`, `/api/v1/notes`, `/api/v1/quizzes`, `/api/v1/flashcard-groups`, `/api/v1/practice-records`, `/api/v1/mind-maps`, `/api/v1/study-plans`, `/api/v1/usage`, `/api/v1/users`
 
 ---
 
 ## 🛠️ Troubleshooting
 
-- **Frontend not reachable on `http://localhost:3000`**: Run `docker compose up --build` (which starts `web` mapped to `3000:80`) or start Vite manually with `cd src/edu-web && pnpm dev`. If you change `VITE_*` variables in `.env`, rebuild the `web` image with `docker compose up --build web`.
-- **Frontend returns `401 Unauthorized` from API**: Ensure `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL`, and `SUPABASE_JWT_SECRET` in root `.env` belong to the same active Supabase project, and sign in with a Supabase user account.
-- **Database table missing errors**: Run `uv run alembic upgrade head` with `DATABASE_URL` pointing to `localhost:5432` after `db` is up.
-- **Azurite CLI flag error (`unknown option blob-host`)**: `docker-compose.yaml` uses Azurite's camelCase flags (`--blobHost`, `--queueHost`, `--tableHost`). Rebuild/restart with `docker compose up --build`.
+- **Port already allocated (`3000`, `8000`, or `5432`)**: Stop the conflicting service/container or pass custom ports:
+  ```bash
+  WEB_PORT=3001 API_PORT=8001 DB_PORT=5433 docker-compose up -d --build
+  ```
+- **Database table missing errors**: Run `docker-compose exec api uv run --no-sync alembic -c /app/alembic.ini upgrade head`.
+- **Azurite CLI flag error (`unknown option blob-host`)**: `docker-compose.yaml` uses Azurite's camelCase flags (`--blobHost`, `--queueHost`, `--tableHost`).
 - **More details**: See [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
 
 ---

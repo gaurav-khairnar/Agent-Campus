@@ -9,6 +9,7 @@ import {
   Activity,
   Plus
 } from "lucide-react";
+import { getAccessToken, getApiBaseUrl, getStoredSession } from "@/lib/auth-client";
 
 export const AdminWorkspace: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"tenants" | "users" | "importer" | "logs">("tenants");
@@ -55,10 +56,21 @@ export const AdminWorkspace: React.FC = () => {
     setImportStatus({ type: null, message: "" });
     try {
       const parsed = JSON.parse(importJson);
-      const res = await fetch("http://localhost:8000/api/v1/import/academic-json", {
+      const token = getAccessToken();
+      const institutionId = getStoredSession()?.user?.institution_id || "11111111-1111-1111-1111-111111111111";
+      const formData = new FormData();
+      formData.append(
+        "file",
+        new Blob([JSON.stringify(parsed)], { type: "application/json" }),
+        "academic-import.json"
+      );
+      const res = await fetch(`${getApiBaseUrl()}/api/v1/academic/import/json`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed)
+        headers: {
+          "X-Institution-Id": institutionId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData
       });
       if (res.ok) {
         const data = await res.json();

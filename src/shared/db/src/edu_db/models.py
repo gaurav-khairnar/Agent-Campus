@@ -11,15 +11,15 @@ from edu_db.base import Base
 
 class User(Base):
     __tablename__ = "users"
-    # Use Supabase user ID as primary key to sync with auth.users
     id: Mapped[str] = mapped_column(
-        String, primary_key=True
-    )  # Maps to auth.users.id (UUID from Supabase)
+        String, primary_key=True, default=lambda: str(uuid4())
+    )
     institution_id: Mapped[str] = mapped_column(
         String, ForeignKey("institutions.id", ondelete="CASCADE"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String, nullable=True)
     email: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[str] = mapped_column(String, default="student", index=True)  # admin, coordinator, faculty, student
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

@@ -1,26 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAtomValue } from '@effect-atom/atom-react'
-import { supabase } from '@/lib/supabase'
 import { authAtom } from '@/data-acess/auth'
-import { useState, useEffect } from 'react'
+import {
+  getAccessToken as getStoredAccessToken,
+  loginWithPassword,
+  logoutSession,
+  registerWithPassword,
+} from '@/lib/auth-client'
 
 export const useAuth = () => {
   const { session, user } = useAtomValue(authAtom)
   const queryClient = useQueryClient()
-  const [demoUser, setDemoUser] = useState<any>(null)
-
-  useEffect(() => {
-    const raw = sessionStorage.getItem('agentcampus_demo_user')
-    if (raw) {
-      try {
-        setDemoUser(JSON.parse(raw))
-      } catch (e) {
-        setDemoUser(null)
-      }
-    }
-  }, [])
-
-  const activeUser = demoUser || user
 
   const loginMutation = useMutation({
     mutationFn: async ({
@@ -30,42 +20,16 @@ export const useAuth = () => {
       email: string
       password?: string
     }) => {
-      if (password) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        })
-        if (error) throw error
-        return data
-      } else {
-        const { data, error } = await supabase.auth.signInWithOtp({
-          email,
-          options: {
-            emailRedirectTo: window.location.origin,
-          },
-        })
-        if (error) throw error
-        return data
+      if (!password) {
+        throw new Error('Password is required')
       }
+      return loginWithPassword(email, password)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries()
     },
     onError: (error) => {
       console.error('Login failed:', error)
-    },
-  })
-
-  const magicLinkMutation = useMutation({
-    mutationFn: async (email: string) => {
-      const { data, error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: window.location.origin,
-        },
-      })
-      if (error) throw error
-      return data
-    },
-    onError: (error) => {
-      console.error('Magic link failed:', error)
     },
   })
 
@@ -73,19 +37,16 @@ export const useAuth = () => {
     mutationFn: async ({
       email,
       password,
+      name,
     }: {
       email: string
       password: string
+      name?: string
     }) => {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: window.location.origin,
-        },
-      })
-      if (error) throw error
-      return data
+      return registerWithPassword(email, password, name)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries()
     },
     onError: (error) => {
       console.error('Sign up failed:', error)
@@ -94,10 +55,7 @@ export const useAuth = () => {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      sessionStorage.removeItem('agentcampus_demo_user')
-      setDemoUser(null)
-      const { error } = await supabase.auth.signOut()
-      if (error) console.log('Signed out demo session')
+      logoutSession()
     },
     onSuccess: () => {
       queryClient.clear()
@@ -108,28 +66,22 @@ export const useAuth = () => {
     },
   })
 
-  const getAccessToken = async () => {
-    if (!session) return null
-    return session.access_token
-  }
+  const getAccessToken = async () => getStoredAccessToken()
 
   return {
-    isAuthenticated: !!session || !!demoUser,
+    isAuthenticated: !!session && !!user,
     session,
-    user: activeUser,
+    user,
     login: loginMutation.mutate,
     signUp: signUpMutation.mutate,
-    sendMagicLink: magicLinkMutation.mutate,
     logout: logoutMutation.mutate,
     getAccessToken,
     isLoading:
       loginMutation.isPending ||
       logoutMutation.isPending ||
-      signUpMutation.isPending ||
-      magicLinkMutation.isPending,
+      signUpMutation.isPending,
     loginError: loginMutation.error,
     logoutError: logoutMutation.error,
     signUpError: signUpMutation.error,
-    magicLinkError: magicLinkMutation.error,
   }
 }
